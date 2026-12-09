@@ -5,11 +5,12 @@ import org.junit.jupiter.api.Test;
 import java.time.LocalDate;
 import java.util.Random;
 
+import static fr.esgi.refuge.gr10.fixtures.SeasonDates.JULY_20;
 import static org.assertj.core.api.Assertions.assertThat;
 
 class PolitiqueAnnulationPropertyTest {
 
-    private static final LocalDate ARRIVAL = LocalDate.of(2026, 7, 20);
+    private static final LocalDate ARRIVAL = JULY_20;
     private static final int CASES = 1_000;
     private static final int MAX_PRICE = 500_000;
     private static final int MAX_DAYS_BEFORE_ARRIVAL = 30;
