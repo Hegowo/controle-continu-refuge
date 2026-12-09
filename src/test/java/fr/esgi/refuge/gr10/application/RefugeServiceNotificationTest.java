@@ -97,6 +97,23 @@ class RefugeServiceNotificationTest {
         assertThat(notifier.notifiedEmails()).isEmpty();
     }
 
+    @Test
+    void everyLeadConfirmedByAWithdrawalIsNotifiedOnceInWaitingOrder() {
+        NotifierMock notifier = new NotifierMock();
+        notifier.expectNotificationOf("bruno@refuge.fr");
+        notifier.expectNotificationOf("chloe@refuge.fr");
+        RefugeService service = serviceNotifying(notifier);
+        Reservation confirmed = service.demander("alice@refuge.fr", groupOf(30), JULY_10, 1);
+        service.demander("bruno@refuge.fr", groupOf(10), JULY_10, 1);
+        service.demander("chloe@refuge.fr", groupOf(15), JULY_10, 1);
+        service.demander("david@refuge.fr", groupOf(20), JULY_10, 1);
+        service.attribuer();
+
+        service.annuler(confirmed);
+
+        notifier.verify();
+    }
+
     private static RefugeService serviceNotifying(Notifier notifier) {
         Clock clock = Clock.fixed(TODAY.atStartOfDay(ZoneOffset.UTC).toInstant(), ZoneOffset.UTC);
         return new RefugeService(new ReservationRepositoryFake(), new TirageStub(), notifier, clock);
