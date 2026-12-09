@@ -4,11 +4,12 @@ import org.junit.jupiter.api.Test;
 
 import java.time.LocalDate;
 
+import static fr.esgi.refuge.gr10.fixtures.SeasonDates.JULY_20;
 import static org.assertj.core.api.Assertions.assertThat;
 
 class PolitiqueAnnulationTest {
 
-    private static final LocalDate ARRIVAL = LocalDate.of(2026, 7, 20);
+    private static final LocalDate ARRIVAL = JULY_20;
     private static final int PRICE = 10_000;
 
     @Test
