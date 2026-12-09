@@ -1,14 +1,13 @@
 package fr.esgi.refuge.gr10.infrastructure;
 
-import fr.esgi.refuge.gr10.domaine.Randonneur;
 import fr.esgi.refuge.gr10.domaine.Reservation;
 import org.junit.jupiter.api.Test;
 
-import java.time.LocalDate;
 import java.util.List;
 import java.util.Random;
 import java.util.stream.IntStream;
 
+import static fr.esgi.refuge.gr10.fixtures.ReservationBuilder.aReservation;
 import static org.assertj.core.api.Assertions.assertThat;
 
 class TirageAleatoireTest {
@@ -55,8 +54,7 @@ class TirageAleatoireTest {
 
     private static List<Reservation> requests(int count) {
         return IntStream.rangeClosed(1, count)
-                .mapToObj(number -> new Reservation(number, "hiker" + number + "@refuge.fr",
-                        List.of(new Randonneur(35, false)), LocalDate.of(2026, 7, 10), 1))
+                .mapToObj(number -> aReservation().numbered(number).build())
                 .toList();
     }
 }

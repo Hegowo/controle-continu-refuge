@@ -2,134 +2,147 @@ package fr.esgi.refuge.gr10.domaine;
 
 import org.junit.jupiter.api.Test;
 
-import java.time.LocalDate;
-import java.util.Collections;
 import java.util.List;
 
+import static fr.esgi.refuge.gr10.fixtures.Hikers.adult;
+import static fr.esgi.refuge.gr10.fixtures.Hikers.adultMember;
+import static fr.esgi.refuge.gr10.fixtures.Hikers.alpineClubOf;
+import static fr.esgi.refuge.gr10.fixtures.Hikers.child;
+import static fr.esgi.refuge.gr10.fixtures.Hikers.childMember;
+import static fr.esgi.refuge.gr10.fixtures.Hikers.family;
+import static fr.esgi.refuge.gr10.fixtures.Hikers.groupOf;
+import static fr.esgi.refuge.gr10.fixtures.ReservationBuilder.aReservation;
+import static fr.esgi.refuge.gr10.fixtures.SeasonDates.JULY_10;
+import static fr.esgi.refuge.gr10.fixtures.SeasonDates.JULY_11;
+import static fr.esgi.refuge.gr10.fixtures.SeasonDates.JULY_12;
+import static fr.esgi.refuge.gr10.fixtures.SeasonDates.JUNE_14;
+import static fr.esgi.refuge.gr10.fixtures.SeasonDates.JUNE_15;
+import static fr.esgi.refuge.gr10.fixtures.SeasonDates.SEPTEMBER_14;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class ReservationTest {
 
-    private static final LocalDate IN_SEASON = LocalDate.of(2026, 7, 10);
-    private static final Randonneur ADULT = new Randonneur(35, false);
-    private static final Randonneur ADULT_MEMBER = new Randonneur(35, true);
-    private static final Randonneur CHILD = new Randonneur(8, false);
-    private static final Randonneur CHILD_MEMBER = new Randonneur(8, true);
-
     @Test
     void priceForOneNightIsTheSumOfEachHikerRate() {
-        Reservation reservation = reservation(List.of(ADULT, ADULT_MEMBER, CHILD, CHILD_MEMBER), IN_SEASON, 1);
+        Reservation reservation = aReservation().withHikers(adult(), adultMember(), child(), childMember()).build();
 
         assertThat(reservation.prix()).isEqualTo(2_500 + 1_750 + 1_250 + 875);
     }
 
     @Test
     void priceIsMultipliedByTheNumberOfNights() {
-        Reservation reservation = reservation(List.of(ADULT, CHILD), IN_SEASON, 3);
+        Reservation reservation = aReservation().withHikers(adult(), child()).forNights(3).build();
 
         assertThat(reservation.prix()).isEqualTo((2_500 + 1_250) * 3);
     }
 
     @Test
-    void stayOccupiesArrivalNightAndTheFollowingOnes() {
-        Reservation reservation = reservation(List.of(ADULT), LocalDate.of(2026, 7, 10), 3);
+    void familyOfTwoAdultsAndTwoChildrenPays7500CentsPerNight() {
+        Reservation reservation = aReservation().withHikers(family()).forNights(2).build();
 
-        assertThat(reservation.nuitsOccupees()).containsExactly(
-                LocalDate.of(2026, 7, 10),
-                LocalDate.of(2026, 7, 11),
-                LocalDate.of(2026, 7, 12));
+        assertThat(reservation.prix()).isEqualTo(7_500 * 2);
+    }
+
+    @Test
+    void alpineClubGetsTheMemberDiscountForEveryHiker() {
+        Reservation reservation = aReservation().withHikers(alpineClubOf(4)).build();
+
+        assertThat(reservation.prix()).isEqualTo(1_750 * 4);
+    }
+
+    @Test
+    void stayOccupiesArrivalNightAndTheFollowingOnes() {
+        Reservation reservation = aReservation().arrivingOn(JULY_10).forNights(3).build();
+
+        assertThat(reservation.nuitsOccupees()).containsExactly(JULY_10, JULY_11, JULY_12);
     }
 
     @Test
     void arrivalOnJune14IsRejected() {
-        assertThatThrownBy(() -> reservation(List.of(ADULT), LocalDate.of(2026, 6, 14), 1))
+        assertThatThrownBy(() -> aReservation().arrivingOn(JUNE_14).build())
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
     void arrivalOnJune15IsAccepted() {
-        Reservation reservation = reservation(List.of(ADULT), LocalDate.of(2026, 6, 15), 1);
+        Reservation reservation = aReservation().arrivingOn(JUNE_15).build();
 
-        assertThat(reservation.nuitsOccupees()).containsExactly(LocalDate.of(2026, 6, 15));
+        assertThat(reservation.nuitsOccupees()).containsExactly(JUNE_15);
     }
 
     @Test
     void arrivalOnSeptember14ForOneNightIsAccepted() {
-        Reservation reservation = reservation(List.of(ADULT), LocalDate.of(2026, 9, 14), 1);
+        Reservation reservation = aReservation().arrivingOn(SEPTEMBER_14).forNights(1).build();
 
-        assertThat(reservation.nuitsOccupees()).containsExactly(LocalDate.of(2026, 9, 14));
+        assertThat(reservation.nuitsOccupees()).containsExactly(SEPTEMBER_14);
     }
 
     @Test
     void arrivalOnSeptember14ForTwoNightsIsRejected() {
-        assertThatThrownBy(() -> reservation(List.of(ADULT), LocalDate.of(2026, 9, 14), 2))
+        assertThatThrownBy(() -> aReservation().arrivingOn(SEPTEMBER_14).forNights(2).build())
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
     void stayStartingBeforeTheSeasonIsRejected() {
-        assertThatThrownBy(() -> reservation(List.of(ADULT), LocalDate.of(2026, 6, 14), 3))
+        assertThatThrownBy(() -> aReservation().arrivingOn(JUNE_14).forNights(3).build())
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
     void reservationWithoutEmailIsRejected() {
-        assertThatThrownBy(() -> new Reservation(1, null, List.of(ADULT), IN_SEASON, 1))
+        assertThatThrownBy(() -> aReservation().ledBy(null).build())
                 .isExactlyInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("email");
     }
 
     @Test
     void reservationWithBlankEmailIsRejected() {
-        assertThatThrownBy(() -> new Reservation(1, "   ", List.of(ADULT), IN_SEASON, 1))
+        assertThatThrownBy(() -> aReservation().ledBy("   ").build())
                 .isExactlyInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("email");
     }
 
     @Test
     void reservationWithoutHikerIsRejected() {
-        assertThatThrownBy(() -> reservation(List.of(), IN_SEASON, 1))
+        assertThatThrownBy(() -> aReservation().withHikers(List.of()).build())
                 .isExactlyInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("randonneurs");
     }
 
     @Test
     void reservationForThirtyHikersIsAccepted() {
-        Reservation reservation = reservation(Collections.nCopies(30, ADULT), IN_SEASON, 1);
+        Reservation reservation = aReservation().withHikers(groupOf(30)).build();
 
         assertThat(reservation.personnes()).isEqualTo(30);
     }
 
     @Test
     void reservationForThirtyOneHikersIsRejected() {
-        assertThatThrownBy(() -> reservation(Collections.nCopies(31, ADULT), IN_SEASON, 1))
+        assertThatThrownBy(() -> aReservation().withHikers(groupOf(31)).build())
                 .isExactlyInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("randonneurs");
     }
 
     @Test
     void reservationForZeroNightIsRejected() {
-        assertThatThrownBy(() -> reservation(List.of(ADULT), IN_SEASON, 0))
+        assertThatThrownBy(() -> aReservation().forNights(0).build())
                 .isExactlyInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("nuits");
     }
 
     @Test
     void reservationForThreeNightsIsAccepted() {
-        Reservation reservation = reservation(List.of(ADULT), IN_SEASON, 3);
+        Reservation reservation = aReservation().forNights(3).build();
 
         assertThat(reservation.nuits()).isEqualTo(3);
     }
 
     @Test
     void reservationForFourNightsIsRejected() {
-        assertThatThrownBy(() -> reservation(List.of(ADULT), IN_SEASON, 4))
+        assertThatThrownBy(() -> aReservation().forNights(4).build())
                 .isExactlyInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("nuits");
-    }
-
-    private static Reservation reservation(List<Randonneur> hikers, LocalDate arrival, int nights) {
-        return new Reservation(1, "lead@refuge.fr", hikers, arrival, nights);
     }
 }

@@ -1,12 +1,9 @@
 package fr.esgi.refuge.gr10.application;
 
-import fr.esgi.refuge.gr10.domaine.Randonneur;
 import fr.esgi.refuge.gr10.domaine.Reservation;
 import org.junit.jupiter.api.Test;
 
-import java.time.LocalDate;
-import java.util.List;
-
+import static fr.esgi.refuge.gr10.fixtures.ReservationBuilder.aReservation;
 import static org.assertj.core.api.Assertions.assertThat;
 
 class ReservationRepositoryFakeTest {
@@ -20,16 +17,16 @@ class ReservationRepositoryFakeTest {
 
     @Test
     void nextNumberFollowsTheHighestStoredNumber() {
-        repository.enregistrer(reservationNumbered(1));
-        repository.enregistrer(reservationNumbered(2));
+        repository.enregistrer(aReservation().numbered(1).build());
+        repository.enregistrer(aReservation().numbered(2).build());
 
         assertThat(repository.prochainNumero()).isEqualTo(3);
     }
 
     @Test
     void reservationsAreListedInOrderOfFirstRequest() {
-        Reservation first = reservationNumbered(1);
-        Reservation second = reservationNumbered(2);
+        Reservation first = aReservation().numbered(1).build();
+        Reservation second = aReservation().numbered(2).build();
         repository.enregistrer(first);
         repository.enregistrer(second);
 
@@ -40,16 +37,12 @@ class ReservationRepositoryFakeTest {
 
     @Test
     void savingAReservationWithAnExistingNumberReplacesIt() {
-        Reservation original = reservationNumbered(1);
-        Reservation replacement = reservationNumbered(1);
+        Reservation original = aReservation().numbered(1).build();
+        Reservation replacement = aReservation().numbered(1).build();
         repository.enregistrer(original);
 
         repository.enregistrer(replacement);
 
         assertThat(repository.toutes()).containsExactly(replacement);
-    }
-
-    private static Reservation reservationNumbered(int number) {
-        return new Reservation(number, "alice@refuge.fr", List.of(new Randonneur(35, false)), LocalDate.of(2026, 7, 10), 1);
     }
 }
