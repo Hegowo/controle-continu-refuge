@@ -3,6 +3,7 @@ package fr.esgi.refuge.gr10.domaine;
 import org.junit.jupiter.api.Test;
 
 import java.time.LocalDate;
+import java.util.Collections;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -70,6 +71,62 @@ class ReservationTest {
     void stayStartingBeforeTheSeasonIsRejected() {
         assertThatThrownBy(() -> reservation(List.of(ADULT), LocalDate.of(2026, 6, 14), 3))
                 .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void reservationWithoutEmailIsRejected() {
+        assertThatThrownBy(() -> new Reservation(1, null, List.of(ADULT), IN_SEASON, 1))
+                .isExactlyInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("email");
+    }
+
+    @Test
+    void reservationWithBlankEmailIsRejected() {
+        assertThatThrownBy(() -> new Reservation(1, "   ", List.of(ADULT), IN_SEASON, 1))
+                .isExactlyInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("email");
+    }
+
+    @Test
+    void reservationWithoutHikerIsRejected() {
+        assertThatThrownBy(() -> reservation(List.of(), IN_SEASON, 1))
+                .isExactlyInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("randonneurs");
+    }
+
+    @Test
+    void reservationForThirtyHikersIsAccepted() {
+        Reservation reservation = reservation(Collections.nCopies(30, ADULT), IN_SEASON, 1);
+
+        assertThat(reservation.personnes()).isEqualTo(30);
+    }
+
+    @Test
+    void reservationForThirtyOneHikersIsRejected() {
+        assertThatThrownBy(() -> reservation(Collections.nCopies(31, ADULT), IN_SEASON, 1))
+                .isExactlyInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("randonneurs");
+    }
+
+    @Test
+    void reservationForZeroNightIsRejected() {
+        assertThatThrownBy(() -> reservation(List.of(ADULT), IN_SEASON, 0))
+                .isExactlyInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("nuits");
+    }
+
+    @Test
+    void reservationForThreeNightsIsAccepted() {
+        Reservation reservation = reservation(List.of(ADULT), IN_SEASON, 3);
+
+        assertThat(reservation.nuits()).isEqualTo(3);
+    }
+
+    @Test
+    void reservationForFourNightsIsRejected() {
+        assertThatThrownBy(() -> reservation(List.of(ADULT), IN_SEASON, 4))
+                .isExactlyInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("nuits");
     }
 
     private static Reservation reservation(List<Randonneur> hikers, LocalDate arrival, int nights) {
