@@ -25,7 +25,7 @@ class RefugeServiceCancellationTest {
     @BeforeEach
     void setUp() {
         Clock clock = Clock.fixed(TODAY.atStartOfDay(ZoneOffset.UTC).toInstant(), ZoneOffset.UTC);
-        service = new RefugeService(new ReservationRepositoryFake(), new TirageStub(), new NotifierSpy(), clock);
+        service = new RefugeService(new ReservationRepositoryFake(), new TirageStub(), new NotifierDummy(), clock);
     }
 
     @Test

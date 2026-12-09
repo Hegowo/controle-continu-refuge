@@ -78,7 +78,7 @@ class RefugeServiceDrawOrderTest {
 
     private static RefugeService serviceDrawing(String... drawnEmails) {
         Clock clock = Clock.fixed(TODAY.atStartOfDay(ZoneOffset.UTC).toInstant(), ZoneOffset.UTC);
-        return new RefugeService(new ReservationRepositoryFake(), new TirageStub(drawnEmails), new NotifierSpy(), clock);
+        return new RefugeService(new ReservationRepositoryFake(), new TirageStub(drawnEmails), new NotifierDummy(), clock);
     }
 
     private static List<Randonneur> groupOf(int size) {

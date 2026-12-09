@@ -27,7 +27,7 @@ class RefugeServiceAllocationTest {
     void setUp() {
         repository = new ReservationRepositoryFake();
         Clock clock = Clock.fixed(TODAY.atStartOfDay(ZoneOffset.UTC).toInstant(), ZoneOffset.UTC);
-        service = new RefugeService(repository, new TirageStub(), new NotifierSpy(), clock);
+        service = new RefugeService(repository, new TirageStub(), new NotifierDummy(), clock);
     }
 
     @Test
