@@ -1,59 +1,51 @@
 package fr.esgi.refuge.gr10.application;
 
-import fr.esgi.refuge.gr10.domaine.Notifier;
-import fr.esgi.refuge.gr10.domaine.Randonneur;
 import fr.esgi.refuge.gr10.domaine.Reservation;
 import org.junit.jupiter.api.Test;
 
-import java.time.Clock;
-import java.time.LocalDate;
-import java.time.ZoneOffset;
-import java.util.Collections;
-import java.util.List;
-
+import static fr.esgi.refuge.gr10.application.RefugeScenario.aRefuge;
+import static fr.esgi.refuge.gr10.fixtures.Leads.ALICE;
+import static fr.esgi.refuge.gr10.fixtures.Leads.BRUNO;
+import static fr.esgi.refuge.gr10.fixtures.Leads.CHLOE;
+import static fr.esgi.refuge.gr10.fixtures.Leads.DAVID;
 import static org.assertj.core.api.Assertions.assertThat;
 
 class RefugeServiceNotificationTest {
 
-    private static final LocalDate TODAY = LocalDate.of(2026, 7, 1);
-    private static final LocalDate JULY_10 = LocalDate.of(2026, 7, 10);
+    private final NotifierSpy notifier = new NotifierSpy();
+    private final RefugeScenario refuge = aRefuge().notifying(notifier);
+    private final RefugeService service = refuge.service();
 
     @Test
     void onlyTheLeadOfTheReservationConfirmedByAWithdrawalIsNotified() {
-        NotifierSpy notifier = new NotifierSpy();
-        RefugeService service = serviceNotifying(notifier);
-        Reservation confirmed = service.demander("alice@refuge.fr", groupOf(30), JULY_10, 1);
-        service.demander("bruno@refuge.fr", groupOf(10), JULY_10, 1);
-        service.demander("chloe@refuge.fr", groupOf(25), JULY_10, 1);
+        Reservation confirmed = refuge.request(ALICE, 30);
+        refuge.request(BRUNO, 10);
+        refuge.request(CHLOE, 25);
         service.attribuer();
 
         service.annuler(confirmed);
 
-        assertThat(notifier.notifiedEmails()).containsExactly("bruno@refuge.fr");
+        assertThat(notifier.notifiedEmails()).containsExactly(BRUNO);
     }
 
     @Test
     void leadIsNotNotifiedAgainByALaterAllocation() {
-        NotifierSpy notifier = new NotifierSpy();
-        RefugeService service = serviceNotifying(notifier);
-        Reservation confirmed = service.demander("alice@refuge.fr", groupOf(30), JULY_10, 1);
-        service.demander("bruno@refuge.fr", groupOf(10), JULY_10, 1);
+        Reservation confirmed = refuge.request(ALICE, 30);
+        refuge.request(BRUNO, 10);
         service.attribuer();
         service.annuler(confirmed);
 
         service.attribuer();
 
-        assertThat(notifier.notifiedEmails()).containsExactly("bruno@refuge.fr");
+        assertThat(notifier.notifiedEmails()).containsExactly(BRUNO);
     }
 
     @Test
     void cancellingARequestNotYetAllocatedNotifiesNobody() {
-        NotifierSpy notifier = new NotifierSpy();
-        RefugeService service = serviceNotifying(notifier);
-        service.demander("alice@refuge.fr", groupOf(30), JULY_10, 1);
-        service.demander("bruno@refuge.fr", groupOf(10), JULY_10, 1);
+        refuge.request(ALICE, 30);
+        refuge.request(BRUNO, 10);
         service.attribuer();
-        Reservation requested = service.demander("chloe@refuge.fr", groupOf(5), JULY_10, 1);
+        Reservation requested = refuge.request(CHLOE, 5);
 
         service.annuler(requested);
 
@@ -62,11 +54,9 @@ class RefugeServiceNotificationTest {
 
     @Test
     void cancellingAWaitingReservationNotifiesNobody() {
-        NotifierSpy notifier = new NotifierSpy();
-        RefugeService service = serviceNotifying(notifier);
-        service.demander("alice@refuge.fr", groupOf(30), JULY_10, 1);
-        Reservation waiting = service.demander("bruno@refuge.fr", groupOf(10), JULY_10, 1);
-        service.demander("chloe@refuge.fr", groupOf(5), JULY_10, 1);
+        refuge.request(ALICE, 30);
+        Reservation waiting = refuge.request(BRUNO, 10);
+        refuge.request(CHLOE, 5);
         service.attribuer();
 
         service.annuler(waiting);
@@ -76,9 +66,7 @@ class RefugeServiceNotificationTest {
 
     @Test
     void withdrawalWithAnEmptyWaitingListNotifiesNobody() {
-        NotifierSpy notifier = new NotifierSpy();
-        RefugeService service = serviceNotifying(notifier);
-        Reservation confirmed = service.demander("alice@refuge.fr", groupOf(30), JULY_10, 1);
+        Reservation confirmed = refuge.request(ALICE, 30);
         service.attribuer();
 
         service.annuler(confirmed);
@@ -88,9 +76,7 @@ class RefugeServiceNotificationTest {
 
     @Test
     void confirmationAtAllocationIsNotAnnouncedAsComingFromTheWaitingList() {
-        NotifierSpy notifier = new NotifierSpy();
-        RefugeService service = serviceNotifying(notifier);
-        service.demander("alice@refuge.fr", groupOf(10), JULY_10, 1);
+        refuge.request(ALICE, 10);
 
         service.attribuer();
 
@@ -99,27 +85,18 @@ class RefugeServiceNotificationTest {
 
     @Test
     void everyLeadConfirmedByAWithdrawalIsNotifiedOnceInWaitingOrder() {
-        NotifierMock notifier = new NotifierMock();
-        notifier.expectNotificationOf("bruno@refuge.fr");
-        notifier.expectNotificationOf("chloe@refuge.fr");
-        RefugeService service = serviceNotifying(notifier);
-        Reservation confirmed = service.demander("alice@refuge.fr", groupOf(30), JULY_10, 1);
-        service.demander("bruno@refuge.fr", groupOf(10), JULY_10, 1);
-        service.demander("chloe@refuge.fr", groupOf(15), JULY_10, 1);
-        service.demander("david@refuge.fr", groupOf(20), JULY_10, 1);
-        service.attribuer();
+        NotifierMock mock = new NotifierMock();
+        mock.expectNotificationOf(BRUNO);
+        mock.expectNotificationOf(CHLOE);
+        RefugeScenario refugeWithMock = aRefuge().notifying(mock);
+        Reservation confirmed = refugeWithMock.request(ALICE, 30);
+        refugeWithMock.request(BRUNO, 10);
+        refugeWithMock.request(CHLOE, 15);
+        refugeWithMock.request(DAVID, 20);
+        refugeWithMock.service().attribuer();
 
-        service.annuler(confirmed);
+        refugeWithMock.service().annuler(confirmed);
 
-        notifier.verify();
-    }
-
-    private static RefugeService serviceNotifying(Notifier notifier) {
-        Clock clock = Clock.fixed(TODAY.atStartOfDay(ZoneOffset.UTC).toInstant(), ZoneOffset.UTC);
-        return new RefugeService(new ReservationRepositoryFake(), new TirageStub(), notifier, clock);
-    }
-
-    private static List<Randonneur> groupOf(int size) {
-        return Collections.nCopies(size, new Randonneur(35, false));
+        mock.verify();
     }
 }

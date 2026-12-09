@@ -1,160 +1,143 @@
 package fr.esgi.refuge.gr10.application;
 
-import fr.esgi.refuge.gr10.domaine.Planning;
-import fr.esgi.refuge.gr10.domaine.Randonneur;
 import fr.esgi.refuge.gr10.domaine.Reservation;
-import fr.esgi.refuge.gr10.domaine.Statut;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-import java.time.Clock;
-import java.time.LocalDate;
-import java.time.ZoneOffset;
-import java.util.Collections;
-import java.util.List;
-
+import static fr.esgi.refuge.gr10.application.RefugeScenario.aRefuge;
+import static fr.esgi.refuge.gr10.fixtures.Leads.ALICE;
+import static fr.esgi.refuge.gr10.fixtures.Leads.BRUNO;
+import static fr.esgi.refuge.gr10.fixtures.Leads.CHLOE;
+import static fr.esgi.refuge.gr10.fixtures.Leads.DAVID;
+import static fr.esgi.refuge.gr10.fixtures.ReservationAssert.assertThatReservation;
+import static fr.esgi.refuge.gr10.fixtures.SeasonDates.JULY_10;
+import static fr.esgi.refuge.gr10.fixtures.SeasonDates.JULY_11;
 import static org.assertj.core.api.Assertions.assertThat;
 
 class RefugeServiceWaitingListTest {
 
-    private static final LocalDate TODAY = LocalDate.of(2026, 7, 1);
-    private static final LocalDate JULY_10 = LocalDate.of(2026, 7, 10);
-    private static final LocalDate JULY_11 = LocalDate.of(2026, 7, 11);
-
-    private ReservationRepositoryFake repository;
     private NotifierSpy notifier;
+    private RefugeScenario refuge;
     private RefugeService service;
 
     @BeforeEach
     void setUp() {
-        repository = new ReservationRepositoryFake();
         notifier = new NotifierSpy();
-        Clock clock = Clock.fixed(TODAY.atStartOfDay(ZoneOffset.UTC).toInstant(), ZoneOffset.UTC);
-        service = new RefugeService(repository, new TirageStub(), notifier, clock);
+        refuge = aRefuge().notifying(notifier);
+        service = refuge.service();
     }
 
     @Test
     void waitingReservationThatFitsInFreedBedsIsConfirmed() {
-        Reservation confirmed = service.demander("alice@refuge.fr", groupOf(30), JULY_10, 1);
-        Reservation waiting = service.demander("bruno@refuge.fr", groupOf(10), JULY_10, 1);
+        Reservation confirmed = refuge.request(ALICE, 30);
+        Reservation waiting = refuge.request(BRUNO, 10);
         service.attribuer();
 
         service.annuler(confirmed);
 
-        assertThat(waiting.statut()).isEqualTo(Statut.CONFIRMEE);
+        assertThatReservation(waiting).isConfirmed();
     }
 
     @Test
     void leadOfReservationConfirmedFromWaitingListIsNotified() {
-        Reservation confirmed = service.demander("alice@refuge.fr", groupOf(30), JULY_10, 1);
-        service.demander("bruno@refuge.fr", groupOf(10), JULY_10, 1);
+        Reservation confirmed = refuge.request(ALICE, 30);
+        refuge.request(BRUNO, 10);
         service.attribuer();
 
         service.annuler(confirmed);
 
-        assertThat(notifier.notifiedEmails()).containsExactly("bruno@refuge.fr");
+        assertThat(notifier.notifiedEmails()).containsExactly(BRUNO);
     }
 
     @Test
     void waitingGroupTooLargeForFreedBedsStaysWaiting() {
-        Reservation tenBeds = service.demander("alice@refuge.fr", groupOf(10), JULY_10, 1);
-        service.demander("bruno@refuge.fr", groupOf(20), JULY_10, 1);
-        Reservation tooLarge = service.demander("chloe@refuge.fr", groupOf(25), JULY_10, 1);
+        Reservation tenBeds = refuge.request(ALICE, 10);
+        refuge.request(BRUNO, 20);
+        Reservation tooLarge = refuge.request(CHLOE, 25);
         service.attribuer();
 
         service.annuler(tenBeds);
 
-        assertThat(tooLarge.statut()).isEqualTo(Statut.EN_ATTENTE);
+        assertThatReservation(tooLarge).isWaiting();
         assertThat(notifier.notifiedEmails()).isEmpty();
     }
 
     @Test
     void smallGroupIsConfirmedEvenBehindALargerWaitingGroup() {
-        Reservation tenBeds = service.demander("alice@refuge.fr", groupOf(10), JULY_10, 1);
-        service.demander("bruno@refuge.fr", groupOf(20), JULY_10, 1);
-        Reservation tooLarge = service.demander("chloe@refuge.fr", groupOf(25), JULY_10, 1);
-        Reservation small = service.demander("david@refuge.fr", groupOf(10), JULY_10, 1);
+        Reservation tenBeds = refuge.request(ALICE, 10);
+        refuge.request(BRUNO, 20);
+        Reservation tooLarge = refuge.request(CHLOE, 25);
+        Reservation small = refuge.request(DAVID, 10);
         service.attribuer();
 
         service.annuler(tenBeds);
 
-        assertThat(tooLarge.statut()).isEqualTo(Statut.EN_ATTENTE);
-        assertThat(small.statut()).isEqualTo(Statut.CONFIRMEE);
-        assertThat(notifier.notifiedEmails()).containsExactly("david@refuge.fr");
+        assertThatReservation(tooLarge).isWaiting();
+        assertThatReservation(small).isConfirmed();
+        assertThat(notifier.notifiedEmails()).containsExactly(DAVID);
     }
 
     @Test
     void everyWaitingReservationThatFitsIsConfirmedInRankOrder() {
-        Reservation confirmed = service.demander("alice@refuge.fr", groupOf(30), JULY_10, 1);
-        Reservation first = service.demander("bruno@refuge.fr", groupOf(10), JULY_10, 1);
-        Reservation second = service.demander("chloe@refuge.fr", groupOf(15), JULY_10, 1);
+        Reservation confirmed = refuge.request(ALICE, 30);
+        Reservation first = refuge.request(BRUNO, 10);
+        Reservation second = refuge.request(CHLOE, 15);
         service.attribuer();
 
         service.annuler(confirmed);
 
-        assertThat(first.statut()).isEqualTo(Statut.CONFIRMEE);
-        assertThat(second.statut()).isEqualTo(Statut.CONFIRMEE);
-        assertThat(notifier.notifiedEmails()).containsExactly("bruno@refuge.fr", "chloe@refuge.fr");
+        assertThatReservation(first).isConfirmed();
+        assertThatReservation(second).isConfirmed();
+        assertThat(notifier.notifiedEmails()).containsExactly(BRUNO, CHLOE);
     }
 
     @Test
     void waitingListIsServedInOrderUntilBedsRunOut() {
-        Reservation confirmed = service.demander("alice@refuge.fr", groupOf(30), JULY_10, 1);
-        Reservation first = service.demander("bruno@refuge.fr", groupOf(20), JULY_10, 1);
-        Reservation second = service.demander("chloe@refuge.fr", groupOf(20), JULY_10, 1);
+        Reservation confirmed = refuge.request(ALICE, 30);
+        Reservation first = refuge.request(BRUNO, 20);
+        Reservation second = refuge.request(CHLOE, 20);
         service.attribuer();
 
         service.annuler(confirmed);
 
-        assertThat(first.statut()).isEqualTo(Statut.CONFIRMEE);
-        assertThat(second.statut()).isEqualTo(Statut.EN_ATTENTE);
+        assertThatReservation(first).isConfirmed();
+        assertThatReservation(second).isWaiting();
     }
 
     @Test
     void waitingReservationWithANightStillFullIsNotConfirmed() {
-        Reservation onJuly10 = service.demander("alice@refuge.fr", groupOf(30), JULY_10, 1);
-        service.demander("bruno@refuge.fr", groupOf(30), JULY_11, 1);
-        Reservation twoNights = service.demander("chloe@refuge.fr", groupOf(5), JULY_10, 2);
+        Reservation onJuly10 = refuge.request(ALICE, 30, JULY_10, 1);
+        refuge.request(BRUNO, 30, JULY_11, 1);
+        Reservation twoNights = refuge.request(CHLOE, 5, JULY_10, 2);
         service.attribuer();
 
         service.annuler(onJuly10);
 
-        assertThat(twoNights.statut()).isEqualTo(Statut.EN_ATTENTE);
+        assertThatReservation(twoNights).isWaiting();
     }
 
     @Test
     void refugeNeverHostsMoreThanThirtyPeopleAfterAWithdrawal() {
-        Reservation tenBeds = service.demander("alice@refuge.fr", groupOf(10), JULY_10, 1);
-        service.demander("bruno@refuge.fr", groupOf(20), JULY_10, 1);
-        service.demander("chloe@refuge.fr", groupOf(25), JULY_10, 1);
+        Reservation tenBeds = refuge.request(ALICE, 10);
+        refuge.request(BRUNO, 20);
+        refuge.request(CHLOE, 25);
         service.attribuer();
 
         service.annuler(tenBeds);
 
-        assertThat(freeBedsOn(JULY_10)).isGreaterThanOrEqualTo(0);
+        assertThat(refuge.peopleHostedOn(JULY_10)).isLessThanOrEqualTo(30);
     }
 
     @Test
     void cancellingAWaitingReservationConfirmsNobody() {
-        service.demander("alice@refuge.fr", groupOf(30), JULY_10, 1);
-        Reservation first = service.demander("bruno@refuge.fr", groupOf(5), JULY_10, 1);
-        Reservation second = service.demander("chloe@refuge.fr", groupOf(5), JULY_10, 1);
+        refuge.request(ALICE, 30);
+        Reservation first = refuge.request(BRUNO, 5);
+        Reservation second = refuge.request(CHLOE, 5);
         service.attribuer();
 
         service.annuler(first);
 
-        assertThat(second.statut()).isEqualTo(Statut.EN_ATTENTE);
+        assertThatReservation(second).isWaiting();
         assertThat(notifier.notifiedEmails()).isEmpty();
-    }
-
-    private int freeBedsOn(LocalDate night) {
-        List<Reservation> confirmed = repository.toutes().stream()
-                .filter(reservation -> reservation.statut() == Statut.CONFIRMEE)
-                .toList();
-        return new Planning(confirmed).placesLibres(night);
-    }
-
-    private static List<Randonneur> groupOf(int size) {
-        return Collections.nCopies(size, new Randonneur(35, false));
     }
 }
