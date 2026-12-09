@@ -65,13 +65,18 @@ public class RefugeService {
     }
 
     private void confirmerDepuisListeAttente() {
-        avecStatut(Statut.EN_ATTENTE).stream()
-                .min(Comparator.comparingInt(Reservation::rangAttente))
-                .ifPresent(premier -> {
-                    premier.confirmer();
-                    repository.enregistrer(premier);
-                    notifier.confirmationDepuisListeAttente(premier);
-                });
+        Planning planning = new Planning(avecStatut(Statut.CONFIRMEE));
+        List<Reservation> enAttente = avecStatut(Statut.EN_ATTENTE).stream()
+                .sorted(Comparator.comparingInt(Reservation::rangAttente))
+                .toList();
+        for (Reservation reservation : enAttente) {
+            if (planning.peutAccueillir(reservation)) {
+                reservation.confirmer();
+                planning.ajouter(reservation);
+                repository.enregistrer(reservation);
+                notifier.confirmationDepuisListeAttente(reservation);
+            }
+        }
     }
 
     private List<Reservation> avecStatut(Statut statut) {
