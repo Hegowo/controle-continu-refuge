@@ -13,6 +13,7 @@ import java.util.Collections;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class RefugeServiceCancellationTest {
 
@@ -93,6 +94,16 @@ class RefugeServiceCancellationTest {
 
         assertThat(refund).isZero();
         assertThat(waiting.statut()).isEqualTo(Statut.ANNULEE);
+    }
+
+    @Test
+    void cancellingAnAlreadyCancelledReservationIsRejected() {
+        Reservation cancelled = confirmedReservationArrivingIn(10);
+        service.annuler(cancelled);
+
+        assertThatThrownBy(() -> service.annuler(cancelled))
+                .isExactlyInstanceOf(IllegalStateException.class);
+        assertThat(cancelled.statut()).isEqualTo(Statut.ANNULEE);
     }
 
     private Reservation confirmedReservationArrivingIn(int daysBeforeArrival) {
