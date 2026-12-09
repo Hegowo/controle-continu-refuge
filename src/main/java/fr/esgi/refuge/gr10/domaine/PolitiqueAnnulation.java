@@ -12,7 +12,7 @@ public final class PolitiqueAnnulation {
 
     public static int remboursement(int prix, LocalDate aujourdhui, LocalDate arrivee) {
         long jours = DAYS.between(aujourdhui, arrivee);
-        if (jours > 7) {
+        if (jours >= 7) {
             return prix;
         }
         if (jours >= 2) {
