@@ -10,7 +10,7 @@ public final class Tarif {
     }
 
     public static int nuitee(Randonneur randonneur) {
-        int prix = randonneur.age() <= AGE_ADULTE ? NUITEE_ADULTE / 2 : NUITEE_ADULTE;
+        int prix = randonneur.age() < AGE_ADULTE ? NUITEE_ADULTE / 2 : NUITEE_ADULTE;
         if (randonneur.adherent()) {
             prix = prix * (100 - REMISE_ADHERENT_POURCENT) / 100;
         }
