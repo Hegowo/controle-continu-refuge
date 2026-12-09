@@ -63,7 +63,7 @@ class RefugeServiceClockTest {
     }
 
     private static int refundWith(Clock clock) {
-        RefugeService service = new RefugeService(new ReservationRepositoryFake(), new TirageStub(), new NotifierSpy(), clock);
+        RefugeService service = new RefugeService(new ReservationRepositoryFake(), new TirageStub(), new NotifierDummy(), clock);
         Reservation reservation = service.demander("alice@refuge.fr", List.of(new Randonneur(35, false)), ARRIVAL, 1);
         service.attribuer();
         return service.annuler(reservation);
